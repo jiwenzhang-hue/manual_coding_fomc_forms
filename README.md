@@ -1,5 +1,41 @@
 # FOMC manual coding app
 
+## App layout and local setup
+
+```text
+inflation/
+├── statements.app/
+└── minutes.app/
+labor/
+├── labor statements app/
+└── labour minutes app/
+raw_data/
+```
+
+The labour minutes folder is reserved for a future app. The existing root-level Streamlit entry points remain available for deployed forms.
+
+From the repository root, create a Python 3.11 environment and install the dependencies.
+
+```sh
+python3 -m venv .venv
+source .venv/bin/activate
+python -m pip install -r requirements.txt
+```
+
+Run one form at a time from the repository root.
+
+| Form | Command |
+| --- | --- |
+| Inflation statements | `python -m streamlit run inflationstatementapp.py` |
+| Inflation minutes | `python -m streamlit run inflation/minutes.app/app.py` |
+| Labor statements | `python -m streamlit run laborstatementapp.py` |
+
+Streamlit reads local credentials from `.streamlit/secrets.toml` in the repository root. Keep that file private. For the Supabase forms, use a `[supabase]` section with `url`, `publishable_key`, `secret_key`, and `admin_user_id`. Use the project's existing storage setup. The minutes form expects `public.fomc_responses` and currently uses the same statement workbook lookup as the Sampling copy.
+
+Open the local URL, select **Start coding** after entering your name and email, and submit each completed record. Save the progress file before pausing. Upload it under **Resume saved progress** in the same form to continue.
+
+## Original draft setup notes
+
 A locked-statement coding app with a 65% form / 35% statement layout, Arial font, required presence responses, one horizontally scrolling table of detail questions, and top-three emphasis ranking. General Inflation appears last. Only present indicators require details and ranking.
 
 ## 1. Create the Google Sheet
@@ -20,7 +56,7 @@ Create a GitHub repository, then upload the contents of this folder (not the enc
 - sheets_storage.py
 - response_schema.py
 - requirements.txt
-- fomc_statements_cleaned.csv
+- raw_data/fomc_statements_cleaned.csv
 - secrets.example.toml (placeholders only)
 - README.md
 - .gitignore

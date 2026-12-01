@@ -21,10 +21,10 @@ from cloud_storage import (
 # ============================================================
 
 APP_FOLDER = Path(__file__).resolve().parent
-RAW_EXCEL = APP_FOLDER / "FOMC_10_Selected_Statements.xlsx"
+RAW_EXCEL = APP_FOLDER / "raw_data" / "FOMC_10_Selected_Statements.xlsx"
 
 if not RAW_EXCEL.exists():
-    RAW_EXCEL = APP_FOLDER / "fomc_10_statements_form.xlsx"
+    RAW_EXCEL = APP_FOLDER / "raw_data" / "fomc_10_statements_form.xlsx"
 
 STATEMENTS_SHEET = "All 10 statements"
 FORM_VERSION = 3
@@ -107,7 +107,7 @@ def load_statements():
     if not RAW_EXCEL.exists():
         raise ValueError(
             "Place FOMC_10_Selected_Statements.xlsx or "
-            "fomc_10_statements_form.xlsx in the same folder as app.py."
+            "fomc_10_statements_form.xlsx in the raw_data folder."
         )
 
     frame = pd.read_excel(

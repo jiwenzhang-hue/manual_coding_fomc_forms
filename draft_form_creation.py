@@ -22,7 +22,7 @@ from cloud_storage import (
 
 APP_FOLDER = Path(__file__).resolve().parent
 
-RAW_EXCEL = APP_FOLDER / "FOMC_10_Selected_Statements.xlsx"
+RAW_EXCEL = APP_FOLDER / "raw_data" / "FOMC_10_Selected_Statements.xlsx"
 STATEMENTS_SHEET = "All 10 statements"
 
 FORM_VERSION = 3
