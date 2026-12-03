@@ -1,4 +1,5 @@
 """Keep the existing Streamlit deployment entry point."""
+# streamlit finds app entry point for inflation statements after it's been moved
 from pathlib import Path
 from runpy import run_path
 import sys
