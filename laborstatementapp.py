@@ -1,4 +1,5 @@
 """Keep the existing Streamlit deployment entry point."""
+# helps streamlit find the app even though it has moved into a subfolder
 from pathlib import Path
 from runpy import run_path
 import sys
