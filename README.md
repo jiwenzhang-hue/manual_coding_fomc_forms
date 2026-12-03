@@ -2,17 +2,12 @@
 
 ## App layout and local setup
 
-```text
-inflation/
-├── statements.app/
-└── minutes.app/
-labor/
-├── labor statements app/
-└── labour minutes app/
-raw_data/
-```
+Edit each statement form in its own folder. The root scripts launch the deployed forms.
 
-The labour minutes folder is reserved for a future app. The existing root-level Streamlit entry points remain available for deployed forms.
+| Form | Questions and interface | Save responses and export Excel |
+| --- | --- | --- |
+| Inflation statements | [app.py](forms/inflation_statements/app.py) | [storage.py](forms/inflation_statements/storage.py) |
+| Labor statements | [app.py](forms/labor_statements/app.py) | [storage.py](forms/labor_statements/storage.py) |
 
 From the repository root, create a Python 3.11 environment and install the dependencies.
 
