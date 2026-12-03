@@ -22,26 +22,23 @@ from minutes_cloud_storage import (
 
 APP_FOLDER = Path(__file__).resolve().parent
 
-RAW_EXCEL = APP_FOLDER.parents[1] / "raw_data" / "FOMC_10_Selected_Statements.xlsx"
-if not RAW_EXCEL.exists():
-    RAW_EXCEL = APP_FOLDER.parents[1] / "raw_data" / "fomc_10_statements_form.xlsx"
-
-STATEMENTS_SHEET = "All 10 statements"
-FORM_VERSION = 3
+RAW_EXCEL = APP_FOLDER.parents[1] / "raw_data" / "fomc_10_selected_minutes.xlsx"
+MINUTES_SHEET = "Minutes"
+FORM_ID = "inflation_minutes"
+FORM_VERSION = 4
 
 SELECTED_IDS = [
-    "statement_20060629",
-    "statement_20110809",
-    "statement_20171101",
-    "statement_20190130",
-    "statement_20200916",
-    "statement_20221214",
-    "statement_20250129",
-    "statement_20120913",
-    "statement_20150617",
-    "statement_20230614",
+    "minutes_20060629",
+    "minutes_20110809",
+    "minutes_20171101",
+    "minutes_20190130",
+    "minutes_20200916",
+    "minutes_20221214",
+    "minutes_20250129",
+    "minutes_20120913",
+    "minutes_20150617",
+    "minutes_20230614",
 ]
-
 
 # ============================================================
 # INDICATORS
@@ -129,96 +126,44 @@ def valid_email(email):
     return bool(re.fullmatch(r"[^\s@]+@[^\s@]+\.[^\s@]+", email.strip()))
 
 
-def load_statements():
-    if not RAW_EXCEL.exists():
-        raise ValueError(
-            "Place FOMC_10_Selected_Statements.xlsx or "
-            "fomc_10_statements_form.xlsx in the raw_data folder."
-        )
-
+def load_minutes():
     frame = pd.read_excel(
         RAW_EXCEL,
-        sheet_name=STATEMENTS_SHEET,
+        sheet_name=MINUTES_SHEET,
         engine="openpyxl",
+        dtype=str,
         keep_default_na=False,
     )
+    frame.columns = frame.columns.str.strip()
 
-    frame.columns = frame.columns.astype(str).str.strip()
-    frame = frame.rename(
-        columns={
-            "Statement ID": "id",
-            "Meeting date": "date",
-            "Full statement text": "text",
-            "Source URL": "source_url",
-        }
-    )
-
-    required = {"id", "date", "text"}
+    required = {"minutes_id", "minutes raw text"}
     missing = required - set(frame.columns)
     if missing:
-        raise ValueError(
-            "The Excel sheet must contain Statement ID, Meeting date, "
-            "and Full statement text. Missing mapped columns: "
-            + ", ".join(sorted(missing))
-        )
+        raise ValueError(f"Missing minutes columns: {', '.join(sorted(missing))}")
 
-    columns = ["id", "date", "text"]
-    if "source_url" in frame.columns:
-        columns.append("source_url")
-    frame = frame[columns].copy()
+    frame["minutes_id"] = frame["minutes_id"].str.strip()
+    if frame["minutes raw text"].str.strip().eq("").any():
+        raise ValueError("A row in the minutes workbook has no text.")
 
-    blank_rows = frame[["id", "date", "text"]].apply(
-        lambda column: column.astype(str).str.strip().eq("")
-    ).all(axis=1)
-    frame = frame.loc[~blank_rows].copy()
-
-    for column in ("id", "text"):
-        frame[column] = frame[column].astype(str).str.strip()
-
-    if "source_url" in frame.columns:
-        frame["source_url"] = frame["source_url"].astype(str).str.strip()
-    else:
-        frame["source_url"] = ""
-
-    if len(frame) != len(SELECTED_IDS):
-        raise ValueError(
-            f"The Excel sheet contains {len(frame)} statements; "
-            f"exactly {len(SELECTED_IDS)} are required."
-        )
-    if frame["id"].eq("").any():
-        raise ValueError("Every statement must have an ID.")
-    if frame["id"].duplicated().any():
-        raise ValueError("Each statement must have a unique ID.")
-    if frame["text"].eq("").any():
-        raise ValueError("Every statement must have full text.")
-
-    actual_ids = set(frame["id"])
+    actual_ids = set(frame["minutes_id"])
     expected_ids = set(SELECTED_IDS)
     if actual_ids != expected_ids:
-        messages = []
-        missing_ids = expected_ids - actual_ids
-        unexpected_ids = actual_ids - expected_ids
-        if missing_ids:
-            messages.append("Missing IDs: " + ", ".join(sorted(missing_ids)))
-        if unexpected_ids:
-            messages.append(
-                "Unexpected IDs: " + ", ".join(sorted(unexpected_ids))
-            )
         raise ValueError(
-            "The Excel file does not match the selected statements. "
-            + " ".join(messages)
+            f"Minutes IDs do not match the assignment. "
+            f"Missing: {sorted(expected_ids - actual_ids)}. "
+            f"Unexpected: {sorted(actual_ids - expected_ids)}."
         )
 
-    dates = pd.to_datetime(frame["date"], errors="coerce", utc=True)
-    if dates.isna().any():
-        raise ValueError("Every statement must have a valid meeting date.")
-    if (dates.dt.normalize() > pd.Timestamp.now(tz="UTC").normalize()).any():
-        raise ValueError("Statement dates cannot be in the future.")
+    records = []
+    for minutes_id, rows in frame.groupby("minutes_id", sort=False):
+        date_code = minutes_id.removeprefix("minutes_")
+        records.append({
+            "id": minutes_id,
+            "date": datetime.strptime(date_code, "%Y%m%d").date().isoformat(),
+            "text": "\n".join(rows["minutes raw text"]),
+        })
 
-    frame["date"] = dates.dt.strftime("%Y-%m-%d")
-
-    # Keep the reading order from the All 10 statements sheet.
-    return frame.to_dict("records")
+    return records
 
 
 def dataset_signature(statements):
@@ -383,7 +328,7 @@ def save_progress_button(run):
             allow_nan=False,
             indent=2,
         ),
-        file_name="fomc_coding_progress.json",
+        file_name="inflation_minutes_progress.json",
         mime="application/json",
         on_click="ignore",
         key="download_progress",
@@ -698,10 +643,10 @@ def main():
 
     st.markdown(FORM_CSS, unsafe_allow_html=True)
     owner_download_panel()
-    st.title("FOMC Manual Coding")
+    st.title("FOMC Manual Coding: Inflation Minutes")
 
     try:
-        statements = load_statements()
+        statements = load_minutes()
     except (OSError, ValueError, ImportError, BadZipFile) as exc:
         st.error(f"Cannot load the selected statements: {exc}")
         st.stop()
@@ -757,7 +702,7 @@ def main():
     if not run["intro_completed"]:
         st.subheader("Coder information and instructions")
         st.markdown(
-            f"You will manually code {total} FOMC statements. "
+            f"You will manually code {total} FOMC minutes. "
             "For each statement, identify which inflation indicators are "
             "present, describe each present indicator, and assess whether "
             "it is central to the statement."
@@ -1046,9 +991,9 @@ def main():
                 )
 
             button_label = (
-                "Submit and open next statement"
+                "Submit and open next minutes"
                 if index < total - 1
-                else "Submit final statement"
+                else "Submit final minutes"
             )
 
             if st.button(button_label, type="primary", key=key("submit")):
@@ -1067,17 +1012,18 @@ def main():
                 response = {
                     "submission_id": submission_id,
                     "run_id": run["run_id"],
+                    "form_id": FORM_ID,
                     "form_version": FORM_VERSION,
-                    "statement_number": index + 1,
+                    "minutes_number": index + 1,
                     "start_timestamp": draft["start_timestamp"],
                     "end_timestamp": end_timestamp,
                     "timestamp": end_timestamp,
                     "coder_name": name.strip(),
                     "coder_email": email.strip(),
-                    "statement_id": statement["id"],
+                    "minutes_id": statements["id"],
                     "meeting_date": statement["date"],
                     "source_excel": RAW_EXCEL.name,
-                    "source_sheet": STATEMENTS_SHEET,
+                    "source_sheet": MINUTES_SHEET,
                     "source_url": statement.get("source_url", ""),
                     "comments": draft["comments"].strip(),
                 }
