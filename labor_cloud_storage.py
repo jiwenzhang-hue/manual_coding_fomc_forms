@@ -1,4 +1,5 @@
 """Server-side Supabase storage and owner-authenticated Excel download."""
+# connects apps to supabase 
 from io import BytesIO
 import json
 from urllib.error import HTTPError, URLError
